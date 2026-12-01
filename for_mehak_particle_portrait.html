@@ -1,0 +1,648 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>For Mehak ❤️</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #05020b;
+    font-family: 'Segoe UI', sans-serif;
+    color: white;
+}
+
+canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+#welcome {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    text-align: center;
+    padding: 25px;
+    background: radial-gradient(circle at 50% 45%, #32102e 0%, #100719 45%, #05020b 100%);
+    transition: opacity 1.2s ease, visibility 1.2s ease;
+}
+
+#welcome.hide {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.welcome-heart {
+    font-size: 65px;
+    animation: heartbeat 1.5s infinite;
+    filter: drop-shadow(0 0 20px #ff4fa3);
+    margin-bottom: 22px;
+}
+
+#welcome h1 {
+    font-size: clamp(27px, 6vw, 43px);
+    color: #ffd3e8;
+    text-shadow: 0 0 20px #ff3c9d;
+    margin-bottom: 12px;
+}
+
+#welcome p {
+    color: #e9bad5;
+    font-size: 14px;
+    letter-spacing: 1px;
+    margin-bottom: 32px;
+}
+
+#startBtn {
+    border: 1px solid #ff9acb;
+    padding: 15px 30px;
+    border-radius: 50px;
+    color: white;
+    background: linear-gradient(135deg, #ff3d9a, #a52280);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    cursor: pointer;
+    box-shadow: 0 0 25px #ff3d9a70;
+    transition: .3s;
+}
+
+#startBtn:active {
+    transform: scale(.94);
+}
+
+#musicBtn {
+    display: none;
+    position: fixed;
+    z-index: 20;
+    top: 18px;
+    right: 18px;
+    border: 1px solid #ff9acb80;
+    border-radius: 30px;
+    padding: 10px 15px;
+    color: white;
+    background: #4b1748aa;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+}
+
+#message {
+    position: fixed;
+    z-index: 3;
+    bottom: 7%;
+    width: 100%;
+    text-align: center;
+    color: #ffd5e8;
+    font-size: 12px;
+    letter-spacing: 3px;
+    opacity: 0;
+    transition: opacity 2s;
+    pointer-events: none;
+}
+
+@keyframes heartbeat {
+    0%, 100% { transform: scale(1); }
+    15% { transform: scale(1.17); }
+    30% { transform: scale(1); }
+    45% { transform: scale(1.12); }
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="canvas"></canvas>
+
+<div id="welcome">
+    <div class="welcome-heart">❤️</div>
+    <h1>A Little Surprise For You</h1>
+    <p>Something special is waiting for you...</p>
+    <button id="startBtn">Open Your Little World ❤️</button>
+</div>
+
+<button id="musicBtn">♫ Music On</button>
+<div id="message">MADE WITH LOVE ❤️</div>
+
+<audio id="music" src="Shining_in_shade_dB.mp3" preload="auto"></audio>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const photo = new Image();
+
+const music = document.getElementById("music");
+const startBtn = document.getElementById("startBtn");
+const welcome = document.getElementById("welcome");
+const musicBtn = document.getElementById("musicBtn");
+const message = document.getElementById("message");
+
+let W, H, DPR;
+let started = false;
+let animationStarted = false;
+let photoReady = false;
+let startTime = 0;
+
+let photoParticles = [];
+let textParticles = [];
+let floatingHearts = [];
+let petals = [];
+let stars = [];
+
+const PHOTO_DURATION = 12000;
+const TEXT_DELAY = 15000;
+const TEXT_DURATION = 5000;
+
+// Resize canvas
+function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+
+    W = window.innerWidth;
+    H = window.innerHeight;
+
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    if (photoReady) {
+        createPhotoParticles();
+        createTextParticles();
+    }
+}
+
+window.addEventListener("resize", resize);
+resize();
+
+function random(min, max) {
+    return Math.random() * (max - min) + min;
+}
+
+// Proper heart shape
+function heartPath(x, y, size) {
+    ctx.beginPath();
+
+    ctx.moveTo(x, y + size * 0.35);
+
+    ctx.bezierCurveTo(
+        x - size * 1.2, y - size * 0.35,
+        x - size * 0.6, y - size * 1.1,
+        x, y - size * 0.45
+    );
+
+    ctx.bezierCurveTo(
+        x + size * 0.6, y - size * 1.1,
+        x + size * 1.2, y - size * 0.35,
+        x, y + size * 0.35
+    );
+
+    ctx.closePath();
+}
+
+// Create visible mini-heart photo particles
+function createPhotoParticles() {
+    if (!photoReady) return;
+
+    const off = document.createElement("canvas");
+    const octx = off.getContext("2d");
+
+    const maxW = W * 0.88;
+    const maxH = H * 0.57;
+
+    const scale = Math.min(
+        maxW / photo.naturalWidth,
+        maxH / photo.naturalHeight
+    );
+
+    const imgW = Math.round(photo.naturalWidth * scale);
+    const imgH = Math.round(photo.naturalHeight * scale);
+
+    const centerX = W / 2;
+    const centerY = H * 0.39;
+
+    off.width = imgW;
+    off.height = imgH;
+
+    octx.drawImage(photo, 0, 0, imgW, imgH);
+
+    const data = octx.getImageData(0, 0, imgW, imgH).data;
+
+    photoParticles = [];
+
+    // Larger sampling distance keeps hearts distinguishable.
+    const step = W < 600 ? 8 : 7;
+
+    for (let y = 0; y < imgH; y += step) {
+        for (let x = 0; x < imgW; x += step) {
+
+            const index = (y * imgW + x) * 4;
+            const alpha = data[index + 3];
+
+            if (alpha < 100) continue;
+
+            const color = `rgba(${data[index]},${data[index + 1]},${data[index + 2]},${alpha / 255})`;
+
+            photoParticles.push({
+                x: centerX + x - imgW / 2,
+                y: centerY + y - imgH / 2,
+                sx: random(-W, W * 2),
+                sy: random(-H, H * 2),
+                color: color,
+
+                // Bigger hearts, clearly visible
+                size: random(3.2, 4.3),
+
+                delay: random(0, 0.18)
+            });
+        }
+    }
+}
+
+// Create text heart particles
+function createTextParticles() {
+    const off = document.createElement("canvas");
+    const octx = off.getContext("2d");
+
+    off.width = Math.min(W, 1100);
+    off.height = 150;
+
+    const fontSize = Math.min(W * 0.055, 38);
+
+    octx.font = `bold ${fontSize}px "Segoe UI", sans-serif`;
+    octx.textAlign = "center";
+    octx.textBaseline = "middle";
+    octx.fillStyle = "#ffffff";
+
+    octx.fillText("MY KUCHUPUCHU 🥹❤️", off.width / 2, 75);
+
+    const data = octx.getImageData(0, 0, off.width, off.height).data;
+
+    textParticles = [];
+
+    for (let y = 0; y < off.height; y += 4) {
+        for (let x = 0; x < off.width; x += 4) {
+
+            const index = (y * off.width + x) * 4;
+
+            if (data[index + 3] > 100) {
+                textParticles.push({
+                    x: W / 2 + x - off.width / 2,
+                    y: H * 0.80 + y - 75,
+                    sx: random(-W, W * 2),
+                    sy: random(-H, H * 2),
+
+                    size: random(3.0, 3.8),
+
+                    delay: random(0, 0.18)
+                });
+            }
+        }
+    }
+}
+
+// Final scene effects
+function createAtmosphere() {
+    floatingHearts = [];
+    petals = [];
+    stars = [];
+
+    for (let i = 0; i < 22; i++) {
+        floatingHearts.push({
+            x: random(0, W),
+            y: random(0, H),
+            size: random(5, 13),
+            speed: random(0.25, 0.8),
+            drift: random(-0.5, 0.5),
+            alpha: random(0.2, 0.7)
+        });
+    }
+
+    for (let i = 0; i < 18; i++) {
+        petals.push({
+            x: random(0, W),
+            y: random(-H, H),
+            size: random(5, 11),
+            speed: random(0.4, 1.1),
+            rotation: random(0, 6.28),
+            spin: random(-0.02, 0.02)
+        });
+    }
+
+    for (let i = 0; i < 65; i++) {
+        stars.push({
+            x: random(0, W),
+            y: random(0, H),
+            size: random(0.5, 1.8),
+            phase: random(0, 6.28)
+        });
+    }
+}
+
+// Dreamy background
+function drawBackground(time) {
+    const gradient = ctx.createRadialGradient(
+        W / 2, H / 2, 10,
+        W / 2, H / 2, Math.max(W, H) * 0.75
+    );
+
+    gradient.addColorStop(0, "#200b25");
+    gradient.addColorStop(0.55, "#0d0716");
+    gradient.addColorStop(1, "#030208");
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, W, H);
+
+    for (const star of stars) {
+        const alpha = 0.25 +
+            Math.sin(time * 0.0015 + star.phase) * 0.2;
+
+        ctx.fillStyle = `rgba(255,210,240,${alpha})`;
+
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+// Photo formation from bigger heart particles
+function drawPhoto(elapsed) {
+    const progress = Math.min(1, elapsed / PHOTO_DURATION);
+
+    for (const p of photoParticles) {
+
+        const t = Math.max(
+            0,
+            Math.min(1, (progress - p.delay) / 0.82)
+        );
+
+        const ease = 1 - Math.pow(1 - t, 3);
+
+        const x = p.sx + (p.x - p.sx) * ease;
+        const y = p.sy + (p.y - p.sy) * ease;
+
+        ctx.globalAlpha = 0.98 * Math.min(1, t * 2.5);
+
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = "#ff5cae";
+        ctx.shadowBlur = 3;
+
+        heartPath(x, y, p.size);
+        ctx.fill();
+    }
+
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+}
+
+// Clear and sharp original photo reveal
+function drawClearPhoto(elapsed) {
+    if (!photoReady) return;
+
+    // Fade in after particle formation.
+    const opacity = Math.max(
+        0,
+        Math.min(1, (elapsed - 11500) / 2000)
+    );
+
+    if (opacity <= 0) return;
+
+    const maxW = W * 0.88;
+    const maxH = H * 0.57;
+
+    const scale = Math.min(
+        maxW / photo.naturalWidth,
+        maxH / photo.naturalHeight
+    );
+
+    const imgW = photo.naturalWidth * scale;
+    const imgH = photo.naturalHeight * scale;
+
+    ctx.save();
+
+    ctx.globalAlpha = opacity;
+
+    // Soft glowing border effect.
+    ctx.shadowColor = "#ff5cac";
+    ctx.shadowBlur = 16;
+
+    ctx.drawImage(
+        photo,
+        W / 2 - imgW / 2,
+        H * 0.39 - imgH / 2,
+        imgW,
+        imgH
+    );
+
+    ctx.restore();
+}
+
+// Text forms from mini hearts
+function drawText(elapsed) {
+    const progress = Math.min(1, elapsed / TEXT_DURATION);
+
+    for (const p of textParticles) {
+
+        const t = Math.max(
+            0,
+            Math.min(1, (progress - p.delay) / 0.82)
+        );
+
+        const ease = 1 - Math.pow(1 - t, 3);
+
+        const x = p.sx + (p.x - p.sx) * ease;
+        const y = p.sy + (p.y - p.sy) * ease;
+
+        ctx.globalAlpha = Math.min(1, t * 2.5);
+
+        ctx.fillStyle = "#ffb5dc";
+        ctx.shadowColor = "#ff42a5";
+        ctx.shadowBlur = 9;
+
+        heartPath(x, y, p.size);
+        ctx.fill();
+    }
+
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+}
+
+// Floating hearts and rose petals
+function drawAtmosphere(time) {
+
+    for (const h of floatingHearts) {
+        h.y -= h.speed;
+        h.x += h.drift;
+
+        if (h.y < -30) {
+            h.y = H + 20;
+            h.x = random(0, W);
+        }
+
+        ctx.globalAlpha = h.alpha;
+        ctx.fillStyle = "#ff6caf";
+
+        heartPath(h.x, h.y, h.size);
+        ctx.fill();
+    }
+
+    for (const p of petals) {
+        p.y += p.speed;
+
+        p.x += Math.sin(time * 0.001 + p.rotation) * 0.7;
+        p.rotation += p.spin;
+
+        if (p.y > H + 30) {
+            p.y = -20;
+            p.x = random(0, W);
+        }
+
+        ctx.save();
+
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        ctx.globalAlpha = 0.65;
+        ctx.fillStyle = "#ff6b9e";
+
+        ctx.beginPath();
+        ctx.ellipse(
+            0, 0,
+            p.size * 0.55,
+            p.size,
+            0, 0, Math.PI * 2
+        );
+
+        ctx.fill();
+        ctx.restore();
+    }
+
+    ctx.globalAlpha = 1;
+}
+
+// Main animation loop
+function animate(now) {
+    if (!animationStarted) return;
+
+    const elapsed = now - startTime;
+
+    ctx.clearRect(0, 0, W, H);
+
+    drawBackground(now);
+
+    // 1. Heart particle photo.
+    drawPhoto(elapsed);
+
+    // 2. Clear original photo appears.
+    drawClearPhoto(elapsed);
+
+    // 3. Text formation.
+    if (elapsed >= TEXT_DELAY) {
+        drawText(elapsed - TEXT_DELAY);
+    }
+
+    // 4. Final romantic effects.
+    if (elapsed > 20000) {
+        drawAtmosphere(now);
+        message.style.opacity = "1";
+    }
+
+    requestAnimationFrame(animate);
+}
+
+// Start animation only once
+function beginAnimation() {
+    if (animationStarted || !photoReady) return;
+
+    animationStarted = true;
+    startTime = performance.now();
+
+    resize();
+    createAtmosphere();
+
+    requestAnimationFrame(animate);
+}
+
+// Welcome button click
+function startExperience() {
+    if (started) return;
+
+    started = true;
+
+    // Hide first interface.
+    welcome.classList.add("hide");
+
+    // Music starts on this same click.
+    music.volume = 0.85;
+
+    music.play().then(() => {
+        musicBtn.style.display = "block";
+        musicBtn.textContent = "♫ Music On";
+    }).catch(() => {
+        musicBtn.style.display = "block";
+        musicBtn.textContent = "♫ Play Music";
+    });
+
+    // Start photo formation as soon as image is ready.
+    if (photoReady) {
+        beginAnimation();
+    }
+}
+
+startBtn.addEventListener("click", startExperience);
+
+// Music control
+musicBtn.addEventListener("click", () => {
+    if (music.paused) {
+        music.play().then(() => {
+            musicBtn.textContent = "♫ Music On";
+        }).catch(() => {
+            musicBtn.textContent = "♫ Play Music";
+        });
+    } else {
+        music.pause();
+        musicBtn.textContent = "♫ Music Off";
+    }
+});
+
+// Load photo and handle readiness.
+photo.onload = () => {
+    photoReady = true;
+
+    resize();
+
+    if (started) {
+        beginAnimation();
+    }
+};
+
+photo.onerror = () => {
+    console.error(
+        "Photo not found. Check the image filename and folder."
+    );
+};
+
+photo.src = "WhatsApp Image 2026-12-01 at 1.13.25 PM.jpeg";
+
+</script>
+
+</body>
+</html>
